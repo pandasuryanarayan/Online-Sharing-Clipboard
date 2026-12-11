@@ -44,6 +44,15 @@ function fromB64u(str) {
 
 function el(id) { return document.getElementById(id); }
 
+// Primary buttons carry an icon plus a .btn-label span. Update the label only,
+// so busy-state text swaps do not wipe the icon.
+function setBtnLabel(btn, text) {
+  if (!btn) return;
+  const label = btn.querySelector('.btn-label');
+  if (label) label.textContent = text;
+  else btn.textContent = text;
+}
+
 function toast(msg, kind) {
   const host = el('toast');
   if (!host) return;
@@ -268,13 +277,14 @@ function showError(code) {
 /* ---------- theme ---------- */
 
 function applyTheme(mode) {
-  const root = document.documentElement;
-  if (mode === 'dark') root.setAttribute('data-theme', 'dark');
-  else root.removeAttribute('data-theme');
+  // Always set the attribute explicitly: removing it for light would let the
+  // prefers-color-scheme dark block win on dark-system devices.
+  document.documentElement.setAttribute('data-theme', mode === 'dark' ? 'dark' : 'light');
 }
 
 function toggleTheme() {
-  const next = document.documentElement.hasAttribute('data-theme') ? 'light' : 'dark';
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const next = isDark ? 'light' : 'dark';
   applyTheme(next);
   try { localStorage.setItem('theme', next); } catch (e) {}
 }
@@ -296,7 +306,7 @@ function setCreating(on) {
   const btn = el('generate-btn');
   if (!btn) return;
   btn.disabled = on;
-  btn.textContent = on ? 'Encrypting and uploading\u2026' : 'Create secure link';
+  setBtnLabel(btn, on ? 'Encrypting and uploading\u2026' : 'Create secure link');
 }
 
 async function generateLink() {
@@ -404,7 +414,7 @@ async function openClip() {
   if (state.busy) return;
   const btn = el('open-btn');
   btn.disabled = true;
-  btn.textContent = 'Fetching\u2026';
+  setBtnLabel(btn, 'Fetching\u2026');
   try {
     const data = await rpc('read_clip', { p_id: state.clipId });
     state.cipher = { ciphertext: data.ciphertext, iv: data.iv, salt: data.salt, mode: data.mode };
@@ -427,7 +437,7 @@ async function openClip() {
     showError(err instanceof ApiError ? err.code : 'decrypt_failed');
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Open clip';
+    setBtnLabel(btn, 'Open clip');
   }
 }
 
@@ -452,7 +462,7 @@ async function attemptUnlock() {
 
   const btn = el('unlock-btn');
   btn.disabled = true;
-  btn.textContent = 'Unlocking\u2026';
+  setBtnLabel(btn, 'Unlocking\u2026');
   try {
     const payload = await decryptPayload(state.cipher, password, 'password');
     renderClip(payload, { views_left: state.viewsLeft, expires_at: state.expiresAt || null });
@@ -461,7 +471,7 @@ async function attemptUnlock() {
     errBox.classList.remove('hidden');
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Unlock';
+    setBtnLabel(btn, 'Unlock');
   }
 }
 
@@ -500,7 +510,7 @@ async function redeemPin() {
 
   const btn = el('pin-btn');
   btn.disabled = true;
-  btn.textContent = 'Checking\u2026';
+  setBtnLabel(btn, 'Checking\u2026');
   try {
     const res = await rpc('redeem_pin', { p_pin: pin });
 
@@ -541,7 +551,7 @@ async function redeemPin() {
     errBox.classList.remove('hidden');
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Open';
+    setBtnLabel(btn, 'Open');
   }
 }
 
@@ -661,6 +671,27 @@ function bindUI() {
     if (e.key === 'Enter') { e.preventDefault(); attemptUnlock(); }
   });
   on('copy-link-btn', 'click', function () { copyText(el('share-link').innerText, 'Link copied'); });
+  on('copy-pin-btn', 'click', function () { copyText(el('pin-value').textContent.trim(), 'PIN copied'); });
+  on('close-history-btn', 'click', function () {
+    if (el('history-panel').classList.contains('open')) toggleHistory();
+  });
+  on('clip-text', 'keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); generateLink(); }
+  });
+
+  // Show/hide toggles for the create and unlock password fields.
+  document.querySelectorAll('[data-toggle-password]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      const input = el(btn.getAttribute('data-target'));
+      if (!input) return;
+      const showing = input.type === 'text';
+      input.type = showing ? 'password' : 'text';
+      btn.classList.toggle('is-visible', !showing);
+      btn.setAttribute('aria-pressed', String(!showing));
+      btn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+      input.focus();
+    });
+  });
   on('copy-content-btn', 'click', function () { copyText(state.rawText, 'Content copied'); });
   on('new-clip-btn', 'click', function () { window.location.href = window.location.pathname; });
   on('new-clip-btn-2', 'click', function () { window.location.href = window.location.pathname; });
@@ -690,6 +721,15 @@ function route() {
 }
 
 document.addEventListener('DOMContentLoaded', function () {
+  // Restore the saved theme, falling back to the system preference. Setting
+  // the attribute explicitly also makes the toggle direction predictable.
+  let savedTheme = null;
+  try { savedTheme = localStorage.getItem('theme'); } catch (e) {}
+  if (savedTheme !== 'dark' && savedTheme !== 'light') {
+    savedTheme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  applyTheme(savedTheme);
+
   bindUI();
   route();
 });

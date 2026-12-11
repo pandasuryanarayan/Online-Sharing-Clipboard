@@ -11,7 +11,7 @@
     <meta property="og:type" content="website">
     <meta name="referrer" content="no-referrer">
 
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%270%27%20x2%3D%271%27%20y2%3D%271%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%234f46e5%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%237c3aed%27%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2716%27%20fill%3D%27url%28%23g%29%27%2F%3E%3Cpath%20d%3D%27M22%2030v-6a10%2010%200%200%201%2020%200v6%27%20fill%3D%27none%27%20stroke%3D%27%23fff%27%20stroke-width%3D%276%27%20stroke-linecap%3D%27round%27%2F%3E%3Crect%20x%3D%2716%27%20y%3D%2729%27%20width%3D%2732%27%20height%3D%2724%27%20rx%3D%276%27%20fill%3D%27%23fff%27%2F%3E%3Ccircle%20cx%3D%2732%27%20cy%3D%2739%27%20r%3D%273.2%27%20fill%3D%27%234f46e5%27%2F%3E%3Crect%20x%3D%2730.5%27%20y%3D%2740%27%20width%3D%273%27%20height%3D%276%27%20rx%3D%271.5%27%20fill%3D%27%234f46e5%27%2F%3E%3C%2Fsvg%3E">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%270%27%20x2%3D%271%27%20y2%3D%271%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%234f46e5%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%237c3aed%27%2F%3E%3C%2Fdefs%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2716%27%20fill%3D%27url%28%23g%29%27%2F%3E%3Cpath%20d%3D%27M22%2030v-6a10%2010%200%200%201%2020%200v6%27%20fill%3D%27none%27%20stroke%3D%27%23fff%27%20stroke-width%3D%276%27%20stroke-linecap%3D%27round%27%2F%3E%3Crect%20x%3D%2716%27%20y%3D%2729%27%20width%3D%2732%27%20height%3D%2724%27%20rx%3D%276%27%20fill%3D%27%23fff%27%2F%3E%3Ccircle%20cx%3D%2732%27%20cy%3D%2739%27%20r%3D%273.2%27%20fill%3D%27%234f46e5%27%2F%3E%3Crect%20x%3D%2730.5%27%20y%3D%2740%27%20width%3D%273%27%20height%3D%276%27%20rx%3D%271.5%27%20fill%3D%27%234f46e5%27%2F%3E%3C%2Fsvg%3E">
 
     <!-- Delivered as a meta tag, so frame-ancestors is not supported here (browsers ignore it). Set it as a real HTTP header at the CDN if you want clickjacking protection. -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com; style-src 'self'; img-src 'self' data:; connect-src https://drapuwslrdtinaobqrlp.supabase.co; base-uri 'none'; form-action 'none'">
@@ -45,8 +45,13 @@
             <span class="logo-text">SecureShare <span class="logo-pro">Pro</span></span>
         </a>
         <div class="nav-actions">
-            <button class="secondary" id="theme-toggle-btn" type="button" title="Toggle dark mode" aria-label="Toggle dark mode">🌓</button>
-            <button class="secondary" id="history-toggle-btn" type="button" title="Recent clips" aria-label="Recent clips" aria-expanded="false" aria-controls="history-panel">🕒</button>
+            <button class="icon-btn" id="theme-toggle-btn" type="button" title="Toggle dark mode" aria-label="Toggle dark mode">
+                <svg class="icon icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                <svg class="icon icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            </button>
+            <button class="icon-btn" id="history-toggle-btn" type="button" title="Recent clips" aria-label="Recent clips" aria-expanded="false" aria-controls="history-panel">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/><path d="M12 7v5l4 2"/></svg>
+            </button>
         </div>
     </header>
 
@@ -58,7 +63,12 @@
     <aside id="history-panel" role="dialog" aria-label="Recent clips">
         <div class="panel-head">
             <h3>Recent clips</h3>
-            <button class="secondary" id="clear-history-btn" type="button">Clear</button>
+            <div class="panel-head-actions">
+                <button class="secondary mini" id="clear-history-btn" type="button">Clear</button>
+                <button class="icon-btn" id="close-history-btn" type="button" aria-label="Close recent clips">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>
+            </div>
         </div>
         <div id="history-list">
             <p class="empty-note">No clips yet.</p>
@@ -68,107 +78,210 @@
 
     <main class="container">
 
-        <section id="create-view">
-            <h2>Create an encrypted clip</h2>
-            <p class="lede">Your text is encrypted here, in this tab. The server stores ciphertext it cannot read, and enforces the expiry and view limits below.</p>
+        <section id="create-view" class="view">
+            <div class="view-head">
+                <span class="eyebrow">
+                    <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                    Client-side encrypted
+                </span>
+                <h2>Create an encrypted clip</h2>
+                <p class="lede">Your text is encrypted here, in this tab. The server stores ciphertext it cannot read, and enforces the expiry and view limits below.</p>
+                <ul class="trust-chips">
+                    <li><svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>No account needed</li>
+                    <li><svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Burns after reading</li>
+                    <li><svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Server never sees plaintext</li>
+                </ul>
+            </div>
 
-            <label class="field-label" for="clip-text">Content (Markdown supported)</label>
-            <textarea id="clip-text" placeholder="Paste a password, an API key, a note…"></textarea>
-            <p id="length-hint" class="length-hint" aria-live="polite"></p>
+            <label class="field-label" for="clip-text">Content <span class="field-label-sub">(Markdown supported)</span></label>
+            <textarea id="clip-text" rows="7" placeholder="Paste a password, an API key, a note…"></textarea>
+            <div class="field-meta">
+                <p id="length-hint" class="length-hint" aria-live="polite"></p>
+                <p class="shortcut-hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> to create</p>
+            </div>
 
             <div class="options-grid">
                 <div>
-                    <label class="field-label" for="expiry-select">Expires after</label>
+                    <label class="field-label" for="expiry-select">
+                        <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+                        Expires after
+                    </label>
                     <select id="expiry-select">
                         <option value="60">1 hour</option>
                         <option value="1440" selected>1 day</option>
                         <option value="10080">1 week </option>
                         <option value="0">Never</option>
                     </select>
+                    <p class="field-help">Auto-deletes when the time runs out.</p>
                 </div>
                 <div>
-                    <label class="field-label" for="views-select">Opens allowed</label>
+                    <label class="field-label" for="views-select">
+                        <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+                        Opens allowed
+                    </label>
                     <select id="views-select">
                         <option value="1" selected>1 — burn after reading</option>
                         <option value="5">5</option>
                         <option value="25">25</option>
                         <option value="0">Unlimited</option>
                     </select>
+                    <p class="field-help">Link stops working after this many opens.</p>
                 </div>
             </div>
 
-            <label class="field-label" for="password-input">Password (optional — the real lock)</label>
-            <input type="password" id="password-input" placeholder="Leave empty to open with the PIN or the link alone" autocomplete="new-password">
+            <label class="field-label" for="password-input">Password <span class="field-label-sub">(optional — the real lock)</span></label>
+            <div class="input-wrap">
+                <input type="password" id="password-input" placeholder="Leave empty to open with the PIN or the link alone" autocomplete="new-password">
+                <button class="input-icon-btn" type="button" data-toggle-password data-target="password-input" aria-label="Show password" aria-pressed="false">
+                    <svg class="icon icon-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+                    <svg class="icon icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.15 13.15 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><path d="m2 2 20 20"/></svg>
+                </button>
+            </div>
+            <p class="field-help field-help-flush">Derived into a key in your browser with PBKDF2 (600,000 rounds). Never sent to the server.</p>
 
             <div class="pin-redeem">
-                <label class="field-label" for="pin-input">Got a 5-digit PIN instead of a link?</label>
+                <div class="pin-redeem-head">
+                    <div>
+                        <label class="field-label" for="pin-input">Got a 5-digit PIN instead of a link?</label>
+                        <p class="field-help pin-redeem-help">Enter the PIN the sender gave you to open their clip here.</p>
+                    </div>
+                    <span class="pin-badge" aria-hidden="true">PIN</span>
+                </div>
                 <div class="pin-row">
                     <input type="text" id="pin-input" inputmode="numeric" autocomplete="one-time-code" maxlength="5" placeholder="00000" aria-describedby="pin-error">
-                    <button class="secondary" id="pin-btn" type="button">Open</button>
+                    <button class="secondary" id="pin-btn" type="button"><span class="btn-label">Open</span></button>
                 </div>
                 <p id="pin-error" class="error hidden" role="alert"></p>
             </div>
 
-            <button id="generate-btn" type="button">Create secure link</button>
+            <button id="generate-btn" class="btn-primary" type="button">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <span class="btn-label">Create secure link</span>
+            </button>
 
             <div id="result-area" class="hidden">
-                <h3>Link created</h3>
-                <p id="result-meta" class="result-meta"></p>
-                <div id="qrcode"></div>
-                <p id="qr-error" class="hidden"></p>
-                <div id="pin-block" class="pin-block hidden">
-                    <p class="label-small">5-digit PIN</p>
-                    <div id="pin-value" class="pin-value"></div>
-                    <p id="pin-note" class="advisory"></p>
+                <div class="result-head">
+                    <span class="success-icon">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                    </span>
+                    <h3>Link created</h3>
+                    <p id="result-meta" class="result-meta"></p>
                 </div>
-                <p class="label-small">Share link</p>
-                <div id="share-link" class="code-block"></div>
-                <div class="options-grid">
-                    <button class="secondary" id="copy-link-btn" type="button">📋 Copy link</button>
+                <div class="result-grid">
+                    <div class="qr-card">
+                        <div id="qrcode"></div>
+                        <p id="qr-error" class="hidden"></p>
+                        <p class="qr-caption">Scan to open</p>
+                    </div>
+                    <div class="result-details">
+                        <div id="pin-block" class="pin-block hidden">
+                            <p class="label-small">5-digit PIN</p>
+                            <div id="pin-value" class="pin-value"></div>
+                            <p id="pin-note" class="advisory"></p>
+                        </div>
+                        <p class="label-small">Share link</p>
+                        <div id="share-link" class="code-block"></div>
+                        <div class="btn-row">
+                            <button class="secondary" id="copy-link-btn" type="button">
+                                <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                                <span class="btn-label">Copy link</span>
+                            </button>
+                            <button class="secondary" id="copy-pin-btn" type="button">
+                                <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                                <span class="btn-label">Copy PIN</span>
+                            </button>
+                        </div>
+                        <p class="advisory">Send the link over a channel you trust. Without a password the decryption key rides in the link after the <code>#</code>, which browsers never send to a server.</p>
+                    </div>
                 </div>
-                <p class="advisory">Send the link over a channel you trust. Without a password the decryption key rides in the link after the <code>#</code>, which browsers never send to a server.</p>
             </div>
         </section>
 
-        <section id="open-view" class="hidden">
-            <h2>A secure clip is waiting</h2>
-            <p class="lede">Opening it uses one of the opens its sender allowed, and the link may stop working straight afterwards. Open it only when you are ready to read it.</p>
+        <section id="open-view" class="view hidden">
+            <div class="state-hero">
+                <span class="state-icon">
+                    <svg class="icon icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                </span>
+                <h2>A secure clip is waiting</h2>
+                <p class="lede">Opening it uses one of the opens its sender allowed, and the link may stop working straight afterwards. Open it only when you are ready to read it.</p>
+            </div>
             <p class="label-small">Clip ID</p>
             <div id="open-target" class="code-block subtle-block"></div>
-            <button id="open-btn" type="button">Open clip</button>
+            <button id="open-btn" class="btn-primary" type="button">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <span class="btn-label">Open clip</span>
+            </button>
+            <p class="state-note">
+                <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                Nothing is fetched until you tap Open — link previews and accidental refreshes can't burn it.
+            </p>
         </section>
 
-        <section id="unlock-view" class="hidden">
-            <h2>Password required</h2>
-            <p class="lede">This clip has a password. The key is derived from it in your browser — it is never sent anywhere.</p>
+        <section id="unlock-view" class="view hidden">
+            <div class="state-hero">
+                <span class="state-icon">
+                    <svg class="icon icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg>
+                </span>
+                <h2>Password required</h2>
+                <p class="lede">This clip has a password. The key is derived from it in your browser — it is never sent anywhere.</p>
+            </div>
             <p id="unlock-note" class="advisory"></p>
             <label class="field-label" for="unlock-password">Password</label>
-            <input type="password" id="unlock-password" placeholder="Enter password…" autocomplete="current-password">
-            <button id="unlock-btn" type="button">Unlock</button>
+            <div class="input-wrap">
+                <input type="password" id="unlock-password" placeholder="Enter password…" autocomplete="current-password">
+                <button class="input-icon-btn" type="button" data-toggle-password data-target="unlock-password" aria-label="Show password" aria-pressed="false">
+                    <svg class="icon icon-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+                    <svg class="icon icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.15 13.15 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><path d="m2 2 20 20"/></svg>
+                </button>
+            </div>
+            <button id="unlock-btn" class="btn-primary" type="button">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <span class="btn-label">Unlock</span>
+            </button>
             <p id="unlock-error" class="error hidden" role="alert"></p>
         </section>
 
-        <section id="read-view" class="hidden">
-            <h2>Shared clip</h2>
-            <p id="read-meta" class="result-meta"></p>
+        <section id="read-view" class="view hidden">
+            <div class="read-head">
+                <span class="success-icon">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                </span>
+                <div class="read-head-text">
+                    <h2>Shared clip</h2>
+                    <p id="read-meta" class="result-meta"></p>
+                </div>
+            </div>
             <div id="content-display" class="markdown-body"></div>
-            <div class="options-grid">
-                <button id="copy-content-btn" type="button">Copy content</button>
-                <button class="secondary" id="new-clip-btn" type="button">Create new clip</button>
+            <div class="options-grid action-grid">
+                <button id="copy-content-btn" class="btn-primary" type="button">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                    <span class="btn-label">Copy content</span>
+                </button>
+                <button class="secondary" id="new-clip-btn" type="button"><span class="btn-label">Create new clip</span></button>
             </div>
         </section>
 
-        <section id="error-view" class="hidden">
-            <div class="error-icon" aria-hidden="true">⚠️</div>
-            <h2>Clip unavailable</h2>
-            <p id="error-message"></p>
-            <button id="new-clip-btn-2" type="button">Create a new clip</button>
+        <section id="error-view" class="view hidden">
+            <div class="state-hero">
+                <span class="state-icon state-icon-danger">
+                    <svg class="icon icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4M12 17h.01"/></svg>
+                </span>
+                <h2>Clip unavailable</h2>
+                <p id="error-message" class="error-text"></p>
+            </div>
+            <button id="new-clip-btn-2" class="btn-primary" type="button"><span class="btn-label">Create a new clip</span></button>
         </section>
 
     </main>
 
     <footer class="site-footer">
-        <p>Client-side AES-256-GCM · keys never leave the browser</p>
+        <p>
+            <span>Client-side AES-256-GCM</span>
+            <span class="footer-sep" aria-hidden="true">·</span>
+            <span>Keys never leave the browser</span>
+            <span class="footer-sep" aria-hidden="true">·</span>
+            <span>Links self-destruct</span>
+        </p>
     </footer>
 
     <div id="toast" aria-live="polite" aria-atomic="true"></div>
