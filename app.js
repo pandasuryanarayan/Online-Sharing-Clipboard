@@ -9,7 +9,16 @@ const API_URL = window.__SS_API_URL__ || 'https://drapuwslrdtinaobqrlp.supabase.
 // is never used here and must never be committed.
 const API_KEY = 'sb_publishable_It-jr_tDiFe6Ah64fokrrA_9NZtVre4';
 
+// Argon2id at the OWASP floor: 19 MiB, two passes, one lane. Used to turn a
+// password into a key-encryption key. Parameters travel with each clip in the
+// `kdf` column, so these can be raised later without breaking old clips.
+const ARGON2 = { m: 19456, t: 2, p: 1 };
+// Still used for clips created before the Argon2id switch, and for wrapping a
+// content key under a PIN, where the server already rate-limits guessing.
 const PBKDF2_ITERATIONS = 600000;
+// Anything shorter is not worth 19 MiB of someone else's GPU time.
+const MIN_PASSWORD = 12;
+const MAX_PASSWORD = 1024;
 const QR_SAFE_LIMIT = 2000;
 
 const te = new TextEncoder();
@@ -79,6 +88,11 @@ const FRIENDLY = {
   pin_wrap_not_allowed: 'Could not set up the PIN. Please try again.',
   invalid_pin_wrapped: 'Could not set up the PIN. Please try again.',
   invalid_pin_salt: 'Could not set up the PIN. Please try again.',
+  invalid_kdf: 'This link uses a key-derivation setting this page does not understand. Reload and try again.',
+  invalid_key_wrapped: 'This link is incomplete.',
+  invalid_key_wrap: 'This link is incomplete.',
+  kdf_unavailable: 'The key-derivation library could not load. Check your connection and reload the page.',
+  bad_password: 'Use a password of at least 12 characters.',
   clip_not_found: 'This clip is gone. It has been opened the allowed number of times, expired, or was deleted by its sender.',
   clip_gone: 'This clip has expired.',
   invalid_expiry: 'That expiry time is not allowed.',
@@ -147,55 +161,178 @@ function randomPin() {
 }
 
 // Wrap the content key under a key derived from the PIN. The server stores the
-// blob but never sees the key, and cannot unwrap it without the PIN.
-async function wrapKeyForPin(rawKey, pin) {
+// blob but never sees the key, and cannot unwrap it without the PIN. `aad` binds
+// the blob to the clip id on current clips; legacy blobs pass null.
+async function wrapKeyForPin(rawKey, pin, aad) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const key = await deriveKey(pin, salt);
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = await subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, rawKey);
-  const packed = new Uint8Array(iv.length + ct.byteLength);
-  packed.set(iv, 0);
-  packed.set(new Uint8Array(ct), iv.length);
-  return { wrapped: toB64u(packed), salt: toB64u(salt) };
+  const params = { name: 'AES-GCM', iv: iv };
+  if (aad) params.additionalData = aad;
+  const ct = await subtle.encrypt(params, key, rawKey);
+  return { wrapped: toB64u(concatBytes(iv, ct)), salt: toB64u(salt) };
 }
 
-async function unwrapKeyFromPin(wrapped, salt, pin) {
+async function unwrapKeyFromPin(wrapped, salt, pin, aad) {
   const packed = fromB64u(wrapped);
   const iv = packed.slice(0, 12);
   const ct = packed.slice(12);
   const key = await deriveKey(pin, fromB64u(salt));
-  const raw = await subtle.decrypt({ name: 'AES-GCM', iv: iv }, key, ct);
+  const params = { name: 'AES-GCM', iv: iv };
+  if (aad) params.additionalData = aad;
+  const raw = await subtle.decrypt(params, key, ct);
   return new Uint8Array(raw);
 }
 
-async function encryptPayload(payload, password) {
+async function encryptPayload(payload, password, clipId) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const plaintext = te.encode(JSON.stringify(payload));
 
+  // The payload is always encrypted under a random content key, never directly
+  // under the password. That keeps the KDF off the payload and lets the key be
+  // re-wrapped later without re-encrypting anything.
+  const ckRaw = crypto.getRandomValues(new Uint8Array(32));
+  const ck = await subtle.importKey('raw', ckRaw, 'AES-GCM', false, ['encrypt']);
+  const ct = await subtle.encrypt(
+    { name: 'AES-GCM', iv: iv, additionalData: aadBytes('payload', clipId) },
+    ck,
+    plaintext
+  );
+
+  const out = {
+    ciphertext: toB64u(ct),
+    iv: toB64u(iv),
+    salt: null,
+    mode: password ? 'p' : 'k',
+    kdf: { alg: password ? 'argon2id' : 'none' },
+    key_wrapped: null,
+    key_salt: null,
+    rawKey: password ? null : ckRaw
+  };
+
   if (password) {
     const salt = crypto.getRandomValues(new Uint8Array(16));
-    const key = await deriveKey(password, salt);
-    const ct = await subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, plaintext);
-    return { ciphertext: toB64u(ct), iv: toB64u(iv), salt: toB64u(salt), mode: 'p' };
+    out.kdf = { alg: 'argon2id', m: ARGON2.m, t: ARGON2.t, p: ARGON2.p };
+    out.key_salt = toB64u(salt);
+    const kek = await argon2Kek(password, salt, out.kdf);
+    out.key_wrapped = await sealKey(kek, ckRaw, aadBytes('kek', clipId));
   }
 
-  const rawKey = crypto.getRandomValues(new Uint8Array(32));
-  const key = await subtle.importKey('raw', rawKey, 'AES-GCM', false, ['encrypt']);
-  const ct = await subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, plaintext);
-  return { ciphertext: toB64u(ct), iv: toB64u(iv), salt: null, mode: 'k', rawKey: rawKey };
+  return out;
 }
 
-async function decryptPayload(cipher, secret, mode) {
+// `how` is 'password', 'pin' or 'key'. The `kdf.alg` column decides the format:
+// pbkdf2-sha256 means a clip made before the Argon2id switch, so it is read the
+// old way; argon2id and none are current, and carry AAD everywhere.
+async function decryptPayload(cipher, secret, how, clipId) {
   const iv = fromB64u(cipher.iv);
   const ct = fromB64u(cipher.ciphertext);
-  let key;
-  if (mode === 'password') {
-    key = await deriveKey(secret, fromB64u(cipher.salt));
+  const alg = (cipher.kdf && cipher.kdf.alg) || 'pbkdf2-sha256';
+  const modern = alg === 'argon2id' || alg === 'none';
+
+  let ck;
+  if (how === 'password') {
+    if (modern) {
+      if (!cipher.key_wrapped) throw new ApiError('invalid_payload');
+      const kek = await argon2Kek(secret, fromB64u(cipher.key_salt), cipher.kdf);
+      ck = await openKey(kek, cipher.key_wrapped, aadBytes('kek', clipId));
+    } else {
+      // Legacy: the payload itself was encrypted under the PBKDF2 key.
+      const key = await deriveKey(secret, fromB64u(cipher.salt));
+      const buf = await subtle.decrypt({ name: 'AES-GCM', iv: iv }, key, ct);
+      return JSON.parse(td.decode(buf));
+    }
+  } else if (how === 'pin') {
+    const kek = await deriveKey(secret, fromB64u(cipher.pin_salt));
+    ck = await openKey(kek, cipher.pin_wrapped, modern ? aadBytes('pin', clipId) : null);
   } else {
-    key = await subtle.importKey('raw', secret, 'AES-GCM', false, ['decrypt']);
+    ck = secret;
   }
-  const buf = await subtle.decrypt({ name: 'AES-GCM', iv: iv }, key, ct);
+
+  const key = await subtle.importKey('raw', ck, 'AES-GCM', false, ['decrypt']);
+  const params = { name: 'AES-GCM', iv: iv };
+  if (modern) params.additionalData = aadBytes('payload', clipId);
+  const buf = await subtle.decrypt(params, key, ct);
   return JSON.parse(td.decode(buf));
+}
+
+/* ---------- crypto helpers ---------- */
+
+function concatBytes(a, b) {
+  // subtle.encrypt resolves to an ArrayBuffer, so normalise before copying.
+  const av = a instanceof Uint8Array ? a : new Uint8Array(a);
+  const bv = b instanceof Uint8Array ? b : new Uint8Array(b);
+  const out = new Uint8Array(av.length + bv.length);
+  out.set(av, 0);
+  out.set(bv, av.length);
+  return out;
+}
+
+// Additional authenticated data. Binding a blob to its clip id and its role
+// means a ciphertext lifted from another row, or a wrapped key moved between
+// the payload and the PIN slots, fails authentication instead of decrypting.
+function aadBytes(kind, clipId) {
+  return te.encode('ssp3:' + kind + ':' + clipId);
+}
+
+async function argon2Kek(password, salt, params) {
+  if (typeof argon2 === 'undefined' || !argon2.hash || !argon2.ArgonType) {
+    throw new ApiError('kdf_unavailable');
+  }
+  const out = await argon2.hash({
+    pass: te.encode(password),
+    salt: salt,
+    time: params.t || ARGON2.t,
+    mem: params.m || ARGON2.m,
+    parallelism: params.p || ARGON2.p,
+    hashLen: 32,
+    type: argon2.ArgonType.Argon2id
+  });
+  return subtle.importKey('raw', out.hash, 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+
+async function sealKey(kek, ckRaw, aad) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: aad }, kek, ckRaw);
+  return toB64u(concatBytes(iv, ct));
+}
+
+async function openKey(kek, blob, aad) {
+  const packed = fromB64u(blob);
+  const iv = packed.slice(0, 12);
+  const ct = packed.slice(12);
+  const params = { name: 'AES-GCM', iv: iv };
+  if (aad) params.additionalData = aad;
+  const raw = await subtle.decrypt(params, kek, ct);
+  return new Uint8Array(raw);
+}
+
+/* ---------- password policy ---------- */
+
+// The password never reaches the server, so nothing server-side can police it.
+// This is the only gate there is, and it has to be worth more than the cost of
+// one Argon2id guess.
+function passwordProblem(pw) {
+  if (typeof pw !== 'string' || pw.length < MIN_PASSWORD) return 'Use at least ' + MIN_PASSWORD + ' characters.';
+  if (pw.length > MAX_PASSWORD) return 'Use a password under ' + MAX_PASSWORD + ' characters.';
+  if (/^(.)\1*$/.test(pw)) return 'That password is too predictable.';
+  if (/^(password|passwd|123456|qwerty|letmein|admin|welcome|iloveyou|dragon)/i.test(pw)) {
+    return 'That password is too predictable.';
+  }
+  return null;
+}
+
+// Rough Shannon estimate over the character classes actually used. Good enough
+// to tell "aaaa" from a passphrase, not a substitute for real entropy.
+function passwordBits(pw) {
+  if (!pw) return 0;
+  let pool = 0;
+  if (/[a-z]/.test(pw)) pool += 26;
+  if (/[A-Z]/.test(pw)) pool += 26;
+  if (/[0-9]/.test(pw)) pool += 10;
+  if (/[^A-Za-z0-9]/.test(pw)) pool += 33;
+  if (!pool) return 0;
+  return Math.round(pw.length * Math.log2(pool));
 }
 
 /* ---------- markdown sanitiser ---------- */
@@ -301,6 +438,23 @@ function updateLengthHint() {
   hint.className = 'length-hint';
 }
 
+// Live feedback on the password field. The server can never check this, so the
+// only chance to warn someone is here, before the clip is created.
+function updatePasswordHint() {
+  const input = el('password-input');
+  const hint = el('password-hint');
+  if (!input || !hint) return;
+  const pw = input.value;
+  if (!pw) { hint.textContent = ''; hint.className = 'field-help field-help-flush'; return; }
+
+  const problem = passwordProblem(pw);
+  const bits = passwordBits(pw);
+  const grade = bits >= 80 ? 'strong' : bits >= 60 ? 'reasonable' : 'weak';
+  hint.textContent = pw.length + ' characters \u00b7 about ' + bits + ' bits of entropy \u00b7 ' + grade +
+    (problem ? ' \u2014 ' + problem : '');
+  hint.className = 'field-help field-help-flush password-hint is-' + (problem ? 'bad' : grade);
+}
+
 function setCreating(on) {
   state.busy = on;
   const btn = el('generate-btn');
@@ -319,40 +473,61 @@ async function generateLink() {
   if (!text.trim()) { toast('Type something to share first', 'bad'); return; }
   if (!subtle) { showError('webcrypto_missing'); return; }
 
+  if (password) {
+    const problem = passwordProblem(password);
+    if (problem) {
+      toast(problem, 'bad');
+      if (el('password-input')) el('password-input').focus();
+      return;
+    }
+    if (typeof argon2 === 'undefined') { showError('kdf_unavailable'); return; }
+  }
+
   setCreating(true);
   try {
-    const cipher = await encryptPayload({ v: 2, t: text }, password);
     const expiresAt = expiryMinutes > 0 ? new Date(Date.now() + expiryMinutes * 60000).toISOString() : null;
 
-    // Every clip gets a PIN. With no password the PIN is also the credential, so
-    // the content key is wrapped under it. With a password the PIN only locates
-    // the clip: no wrapped key is stored, so a guessed PIN yields ciphertext.
+    // The clip id is chosen here rather than by the server, because it is part of
+    // the additional authenticated data and must exist before the ciphertext
+    // does. Every clip gets a PIN: with no password the PIN is also the
+    // credential, so the content key is wrapped under it; with a password the
+    // PIN only locates the clip and the password-derived key unwraps the key.
     let created = null;
     let pin = null;
-    for (let attempt = 0; attempt < 3 && !created; attempt++) {
-      pin = randomPin();
-      let wrapped = null;
-      if (cipher.rawKey) {
-        const w = await wrapKeyForPin(cipher.rawKey, pin);
-        wrapped = w;
-      }
-      try {
-        created = await rpc('create_clip', {
-          p_ciphertext: cipher.ciphertext,
-          p_iv: cipher.iv,
-          p_salt: cipher.salt,
-          p_mode: cipher.mode,
-          p_expires_at: expiresAt,
-          p_max_views: views > 0 ? views : null,
-          p_pin: pin,
-          p_pin_wrapped: wrapped ? wrapped.wrapped : null,
-          p_pin_salt: wrapped ? wrapped.salt : null
-        });
-      } catch (err) {
-        if (err instanceof ApiError && err.code === 'pin_taken' && attempt < 2) continue;
-        throw err;
+    let cipher = null;
+    let clipId = null;
+    for (let idTry = 0; idTry < 2 && !created; idTry++) {
+      clipId = crypto.randomUUID();
+      cipher = await encryptPayload({ v: 3, t: text }, password, clipId);
+      for (let attempt = 0; attempt < 3 && !created; attempt++) {
+        pin = randomPin();
+        let wrapped = null;
+        if (cipher.rawKey) wrapped = await wrapKeyForPin(cipher.rawKey, pin, aadBytes('pin', clipId));
+        try {
+          created = await rpc('create_clip', {
+            p_id: clipId,
+            p_ciphertext: cipher.ciphertext,
+            p_iv: cipher.iv,
+            p_salt: cipher.salt,
+            p_mode: cipher.mode,
+            p_kdf: cipher.kdf,
+            p_key_wrapped: cipher.key_wrapped,
+            p_key_salt: cipher.key_salt,
+            p_expires_at: expiresAt,
+            p_max_views: views > 0 ? views : null,
+            p_pin: pin,
+            p_pin_wrapped: wrapped ? wrapped.wrapped : null,
+            p_pin_salt: wrapped ? wrapped.salt : null
+          });
+        } catch (err) {
+          if (err instanceof ApiError && err.code === 'pin_taken' && attempt < 2) continue;
+          // An id collision is astronomically unlikely; start over rather than fail.
+          if (err instanceof ApiError && /duplicate key/i.test(err.code) && idTry < 1) break;
+          throw err;
+        }
       }
     }
+    if (!created) throw new ApiError('invalid_payload');
 
     const base = window.location.href.split('?')[0].split('#')[0];
     const clipUrl = base + '?c=' + created.id + (cipher.rawKey ? '#k=' + toB64u(cipher.rawKey) : '');
@@ -417,8 +592,17 @@ async function openClip() {
   setBtnLabel(btn, 'Fetching\u2026');
   try {
     const data = await rpc('read_clip', { p_id: state.clipId });
-    state.cipher = { ciphertext: data.ciphertext, iv: data.iv, salt: data.salt, mode: data.mode };
+    state.cipher = {
+      ciphertext: data.ciphertext,
+      iv: data.iv,
+      salt: data.salt,
+      mode: data.mode,
+      kdf: data.kdf,
+      key_wrapped: data.key_wrapped,
+      key_salt: data.key_salt
+    };
     state.viewsLeft = data.views_left;
+    state.expiresAt = data.expires_at;
 
     if (data.mode === 'p') {
       el('unlock-note').textContent = data.views_left === 0
@@ -431,7 +615,7 @@ async function openClip() {
 
     const key = readKeyFromFragment();
     if (!key) { showError('missing_key'); return; }
-    const payload = await decryptPayload(state.cipher, key, 'key');
+    const payload = await decryptPayload(state.cipher, key, 'key', state.clipId);
     renderClip(payload, data);
   } catch (err) {
     showError(err instanceof ApiError ? err.code : 'decrypt_failed');
@@ -464,7 +648,7 @@ async function attemptUnlock() {
   btn.disabled = true;
   setBtnLabel(btn, 'Unlocking\u2026');
   try {
-    const payload = await decryptPayload(state.cipher, password, 'password');
+    const payload = await decryptPayload(state.cipher, password, 'password', state.clipId);
     renderClip(payload, { views_left: state.viewsLeft, expires_at: state.expiresAt || null });
   } catch (e) {
     errBox.textContent = 'Wrong password. The clip is still in this tab \u2014 try again.';
@@ -523,7 +707,16 @@ async function redeemPin() {
     // A password clip is only located by its PIN. Keep the ciphertext in memory
     // and ask for the password, which is what actually unlocks it.
     if (res.mode === 'p') {
-      state.cipher = { ciphertext: res.ciphertext, iv: res.iv, salt: res.salt, mode: 'p' };
+      state.clipId = res.id;
+      state.cipher = {
+        ciphertext: res.ciphertext,
+        iv: res.iv,
+        salt: res.salt,
+        mode: 'p',
+        kdf: res.kdf,
+        key_wrapped: res.key_wrapped,
+        key_salt: res.key_salt
+      };
       state.viewsLeft = res.views_left;
       state.expiresAt = res.expires_at;
       el('unlock-note').textContent = 'The PIN found your clip. It also has a password \u2014 enter it to read the contents.';
@@ -534,11 +727,19 @@ async function redeemPin() {
 
     // No password: the server verified the PIN and handed back the wrapped key,
     // which is unwrapped here, in the browser, using the PIN the user typed.
-    const rawKey = await unwrapKeyFromPin(res.pin_wrapped, res.pin_salt, pin);
+    state.clipId = res.id;
+    const modern = !res.kdf || res.kdf.alg !== 'pbkdf2-sha256';
+    const rawKey = await unwrapKeyFromPin(
+      res.pin_wrapped,
+      res.pin_salt,
+      pin,
+      modern ? aadBytes('pin', res.id) : null
+    );
     const payload = await decryptPayload(
-      { ciphertext: res.ciphertext, iv: res.iv, salt: null, mode: 'k' },
+      { ciphertext: res.ciphertext, iv: res.iv, salt: null, mode: 'k', kdf: res.kdf },
       rawKey,
-      'key'
+      'key',
+      res.id
     );
     input.value = '';
     renderClip(payload, res);
@@ -665,6 +866,7 @@ function bindUI() {
   on('clear-history-btn', 'click', clearHistory);
   on('generate-btn', 'click', generateLink);
   on('clip-text', 'input', updateLengthHint);
+  on('password-input', 'input', updatePasswordHint);
   on('open-btn', 'click', openClip);
   on('unlock-btn', 'click', attemptUnlock);
   on('unlock-password', 'keydown', function (e) {
@@ -704,6 +906,7 @@ function bindUI() {
   });
 
   updateLengthHint();
+  updatePasswordHint();
 }
 
 function route() {
@@ -711,6 +914,12 @@ function route() {
   const clip = params.get('c');
 
   if (clip) {
+    // The id is client-generated and part of the authenticated data, so a link
+    // that is not a plain UUID is not a link this page can decrypt.
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(clip)) {
+      showError('clip_not_found');
+      return;
+    }
     state.clipId = clip;
     el('open-target').textContent = clip;
     showView('open-view');

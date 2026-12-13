@@ -71,9 +71,8 @@ select 'authenticated can reach no table',
 
 union all
 
-select 'authenticated can execute exactly the same three functions',
-       coalesce((select array_agg(proname order by proname) from auth_fns), '{}'::name[])
-         = array['create_clip', 'read_clip', 'redeem_pin']::name[],
+select 'authenticated can execute nothing',
+       (select count(*) from auth_fns) = 0,
        'executable: ' || coalesce((select string_agg(proname, ', ' order by proname) from auth_fns), 'none')
 
 union all
@@ -98,6 +97,26 @@ select 'pin wrap is constrained to match the clip mode',
        exists (select 1 from pg_constraint where conname = 'clips_pin_wrap_matches_mode'),
        case when exists (select 1 from pg_constraint where conname = 'clips_pin_wrap_matches_mode')
             then 'clips_pin_wrap_matches_mode present' else 'MISSING' end
+
+union all
+
+select 'wrapped content keys are constrained to password clips',
+       exists (select 1 from pg_constraint where conname = 'clips_key_wrap_matches_mode'),
+       case when exists (select 1 from pg_constraint where conname = 'clips_key_wrap_matches_mode')
+            then 'clips_key_wrap_matches_mode present' else 'MISSING' end
+
+union all
+
+select 'the KDF descriptor is constrained to a known shape',
+       exists (select 1 from pg_constraint where conname = 'clips_kdf_shape'),
+       case when exists (select 1 from pg_constraint where conname = 'clips_kdf_shape')
+            then 'clips_kdf_shape present' else 'MISSING' end
+
+union all
+
+select 'no clip is labelled with an unknown KDF',
+       not exists (select 1 from public.clips where (kdf ->> 'alg') not in ('none', 'pbkdf2-sha256', 'argon2id')),
+       'distinct kdf algorithms: ' || coalesce((select string_agg(distinct kdf ->> 'alg', ', ') from public.clips), 'none')
 
 union all
 

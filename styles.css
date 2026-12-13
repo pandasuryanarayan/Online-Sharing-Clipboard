@@ -751,3 +751,11 @@ button.icon-btn:hover:not(:disabled) { background: var(--primary-soft); color: v
 @media (prefers-reduced-motion: reduce) {
     * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
 }
+
+/* Live password feedback: the server cannot check the password, so this hint is
+   the only place a weak one can be caught. */
+.password-hint:empty { display: none; }
+.password-hint.is-weak,
+.password-hint.is-bad { color: var(--danger); }
+.password-hint.is-reasonable { color: var(--text-light); }
+.password-hint.is-strong { color: var(--success); }

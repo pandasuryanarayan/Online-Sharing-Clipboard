@@ -18,7 +18,8 @@
     <link rel="manifest" href="manifest.json">
 
     <!-- Delivered as a meta tag, so frame-ancestors is not supported here (browsers ignore it). Set it as a real HTTP header at the CDN if you want clickjacking protection. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdnjs.cloudflare.com; style-src 'self'; img-src 'self' data:; manifest-src 'self'; connect-src https://drapuwslrdtinaobqrlp.supabase.co; base-uri 'none'; form-action 'none'">
+    <!-- 'wasm-unsafe-eval' is required for Argon2id, which runs as WebAssembly. It permits compiling WASM only; it does not permit eval or inline script. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdnjs.cloudflare.com; style-src 'self'; img-src 'self' data:; manifest-src 'self'; connect-src https://drapuwslrdtinaobqrlp.supabase.co; base-uri 'none'; form-action 'none'">
 
     <link rel="stylesheet" href="styles.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/4.3.0/marked.min.js"
@@ -27,6 +28,9 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"
             integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU"
             crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/argon2-browser/1.18.0/argon2-bundled.min.js"
+            integrity="sha384-XOR3aNvHciLPIf6r+2glkrmbBbLmIJ1EChMXjw8eBKBf8gE0rDq1TyUNuRdorOqi"
+            crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
     <script src="app.js" defer></script>
 </head>
 <body>
@@ -141,7 +145,8 @@
                     <svg class="icon icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.15 13.15 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><path d="m2 2 20 20"/></svg>
                 </button>
             </div>
-            <p class="field-help field-help-flush">Derived into a key in your browser with PBKDF2 (600,000 rounds). Never sent to the server.</p>
+            <p class="field-help field-help-flush">At least 12 characters. Stretched into a key in your browser with Argon2id (19 MiB, 2 passes) and never sent to the server.</p>
+            <p class="field-help field-help-flush password-hint" id="password-hint"></p>
 
             <div class="pin-redeem">
                 <div class="pin-redeem-head">

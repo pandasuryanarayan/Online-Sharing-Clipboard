@@ -12,30 +12,44 @@ The lifecycle is enforced by the database, not by the browser. There is no accou
 
 ## Features
 
-- **Client-side encryption.** AES-256-GCM through the Web Crypto API; no third-party crypto library.
+- **Client-side encryption.** AES-256-GCM through the Web Crypto API; the only third-party crypto is the Argon2id WASM build, pinned by SRI.
+- **Password strength floor.** A 12-character minimum is enforced in the browser, the one place it can be, with live entropy feedback.
 - **Key never sent.** For passwordless clips the decryption key travels in the URL fragment, which browsers do not transmit.
 - **Server-enforced lifecycle.** Expiry and view counting happen in PostgreSQL, atomically, inside the read call.
 - **Short links.** A link is an id plus a key, so it fits in a QR code regardless of note length.
 - **PIN access.** Every clip gets a 5-digit PIN, usable without the link.
-- **Optional password.** With a password set, the PIN locates the clip and the password is what unlocks it.
+- **Optional password.** Stretched with Argon2id (19 MiB, 2 passes, random 16-byte salt) into a key-encryption key; the PIN then only locates the clip.
 - **Hardened client.** Strict Content-Security-Policy, SRI-pinned CDN scripts, whitelist Markdown sanitiser.
+- **Ciphertexts bound to their clip.** AES-GCM additional authenticated data covers the clip id and the blob's role, so a row or a wrapped key moved between clips fails to decrypt instead of decrypting to something else.
 
 ## Architecture
 
 Two trust boundaries:
 
-1. **Encryption is client-side.** The server never receives the content key for a passwordless clip, nor the password for a protected one. It receives ciphertext, an IV, and (for password clips) a PBKDF2 salt.
+1. **Encryption is client-side.** The server never receives the content key for a passwordless clip, nor the password for a protected one. It receives ciphertext, an IV, a KDF descriptor, and (for password clips) a wrapped content key and its salt.
 2. **The API surface is three functions.** The `clips` table is closed to the API roles by forced row level security and restrictive deny-all policies. Every read and write goes through a `SECURITY DEFINER` function that runs as the table owner.
 
 ## How it works
 
 ### Creating a clip
 
-1. The text is packed into `{v, t}` and encrypted with AES-256-GCM under a random 12-byte IV.
-   - No password: a random 32-byte key is generated. It is placed in the link fragment and stored nowhere else.
-   - Password: the key is derived with PBKDF2-SHA256 (600,000 iterations, random 16-byte salt). The salt is stored alongside the ciphertext.
-2. The browser calls `create_clip(...)` with the ciphertext, IV, salt, mode, expiry, view limit and PIN material.
-3. The response returns the clip id. The share link is `?c=<id>#k=<key>`, or `?c=<id>` in password mode.
+1. The browser picks the clip id, then encrypts the text (packed as `{v, t}`) with AES-256-GCM under a random 32-byte content key and a random 12-byte IV, with the clip id as additional authenticated data.
+   - No password: the content key goes into the link fragment and is stored nowhere else. The PIN wraps that same key.
+   - Password: the content key is wrapped under a key derived from the password with Argon2id (m=19 MiB, t=2, p=1, random 16-byte salt). Only the wrapped key and the salt are stored, so the KDF cost is paid once per open, not per byte.
+2. The browser calls `create_clip(...)` with the id, ciphertext, IV, mode, KDF descriptor, wrapped key, expiry, view limit and PIN material.
+3. The share link is `?c=<id>#k=<key>`, or `?c=<id>` in password mode.
+
+### Clip formats
+
+The `kdf` column records what the browser needs before it can decrypt, and doubles as the format version:
+
+| `kdf.alg` | Meaning |
+| --- | --- |
+| `argon2id` | Password clip. Payload under a content key; content key wrapped under the Argon2id KEK. |
+| `none` | Passwordless clip. Payload under a content key that travels in the link fragment. |
+| `pbkdf2-sha256` | Legacy. Payload encrypted directly under the PBKDF2 key, no AAD. Still readable; new clips are never written this way. |
+
+Because the parameters live beside the ciphertext rather than inside it, the Argon2id cost can be raised later without breaking existing links.
 
 ### Reading a clip
 
@@ -64,8 +78,10 @@ One table, `public.clips`:
 | --- | --- |
 | `id` | Clip identifier (UUID), the `c` in the link |
 | `ciphertext`, `iv` | Encrypted payload and its nonce |
-| `salt` | PBKDF2 salt; password mode only |
+| `salt` | PBKDF2 salt; legacy password clips only |
 | `mode` | `k` (key in fragment) or `p` (password) |
+| `kdf` | KDF descriptor and format version: `argon2id`, `none` or `pbkdf2-sha256` |
+| `key_wrapped`, `key_salt` | Content key wrapped under the password-derived KEK; current password clips only |
 | `expires_at`, `max_views`, `views` | Lifecycle state |
 | `created_at`, `creator_ip` | Creation time and hashed client IP, for rate limiting |
 | `pin_lookup` | Keyed HMAC of the PIN; never the PIN itself |
@@ -115,13 +131,15 @@ psql "$DATABASE_URL" -f supabase/selfcheck.sql   # every row must read passed = 
 - Disclosure from anything holding only the ciphertext — server logs, backups, a proxy, a `Referer` header, the database.
 - Replay of an expired or exhausted link.
 - Markup injection through shared content: HTML, event handlers and `javascript:` URLs are stripped.
-- A compromised CDN swapping a library: both CDN scripts are pinned with Subresource Integrity and the CSP blocks every other origin.
+- **Ciphertext substitution.** Every current blob is authenticated against its clip id and role, so a payload or a wrapped key lifted from another row does not decrypt.
+- **A weak password.** The browser refuses anything under 12 characters before the clip is created, and the KDF is memory-hard rather than merely slow.
+- A compromised CDN swapping a library: every CDN script is pinned with Subresource Integrity and the CSP blocks every other origin.
 - Direct table access with the publishable key: RLS is forced, restrictive deny-all policies apply, and neither API role holds a table privilege.
 - Abuse of the publishable key: it can reach three rate-limited, input-validating functions and nothing else.
 
 ### Not protected against
 
-- **Anyone holding the complete link.** In key mode the key is in the link; in password mode it is whatever you tell the recipient.
+- **Anyone holding the complete link.** In key mode the key is in the link. In password mode they get the ciphertext and the salt and can attack the password offline at their own speed, with no rate limit — Argon2id at 19 MiB plus the 12-character floor is what stands between them and the plaintext, because the PIN is deliberately not required.
 - **The recipient.** They can copy or re-share once they have read it. Burn-after-reading limits distribution, it does not prevent it.
 - **Metadata.** The server learns that a clip exists, its size, its timestamps and a hash of the creator's IP. It does not learn the content.
 - **Traffic analysis** by the network or the API host.
@@ -187,12 +205,18 @@ styles.css               styles
 app.js                   crypto, API calls, UI
 supabase/schema.sql      complete database definition
 supabase/selfcheck.sql   security invariant check
+supabase/2026-12-14-argon2-aad.sql   the v3 migration, as applied
 LICENSE                  GPL-3.0
 ```
 
+## Testing the crypto
+
+`test-crypto.js` (Node 20, no dependencies) loads `app.js` with a stubbed DOM and runs the real functions: round-trips for both modes, the PIN wrap, AAD binding, tamper rejection, legacy `pbkdf2-sha256` clips, and the password policy. Run it with `node test-crypto.js`.
+
 ## Roadmap
 
-- Self-host the two remaining CDN libraries, removing the last third-party fetch.
+- Self-host the remaining CDN libraries, removing the last third-party fetch.
+- Move the PIN wrap from PBKDF2 to Argon2id once every PIN-wrapped clip in the wild has expired.
 - Raise the live-clip ceiling as demand grows; 5,000 is a guardrail, not a design limit.
 
 ## License

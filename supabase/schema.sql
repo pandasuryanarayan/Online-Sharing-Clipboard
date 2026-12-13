@@ -51,6 +51,11 @@ create table if not exists public.clips (
     pin_lookup  text,
     pin_wrapped text,
     pin_salt    text,
+    -- v3 additions: the KDF descriptor must be readable before decryption, and a
+    -- password clip stores its content key wrapped under the password-derived KEK.
+    kdf         jsonb       not null default '{"alg":"pbkdf2-sha256","iter":600000}'::jsonb,
+    key_wrapped text,
+    key_salt    text,
     constraint clips_mode_check check (mode in ('k', 'p')),
     constraint clips_max_views_check check (max_views is null or (max_views >= 1 and max_views <= 1000)),
     constraint clips_payload_size check (length(ciphertext) >= 1 and length(ciphertext) <= 200000),
@@ -60,6 +65,25 @@ create table if not exists public.clips (
         pin_lookup is null
         or (mode = 'k' and pin_wrapped is not null and pin_salt is not null)
         or (mode = 'p' and pin_wrapped is null and pin_salt is null)
+    ),
+    -- A wrapped content key belongs to password mode and nowhere else, and it
+    -- must arrive with its salt. Legacy password rows carry neither, which stays
+    -- legal so old links keep opening.
+    constraint clips_key_wrap_matches_mode check (
+        (key_wrapped is null and key_salt is null)
+        or (mode = 'p'
+            and key_wrapped is not null
+            and key_salt is not null
+            and length(key_wrapped) between 1 and 512
+            and length(key_salt) between 8 and 128)
+    ),
+    -- Keep the KDF descriptor a small, well-shaped object rather than arbitrary
+    -- JSON that every reader has to trust.
+    constraint clips_kdf_shape check (
+        jsonb_typeof(kdf) = 'object'
+        and kdf ? 'alg'
+        and (kdf ->> 'alg') in ('none', 'pbkdf2-sha256', 'argon2id')
+        and length(kdf::text) <= 300
     )
 );
 
@@ -217,7 +241,13 @@ create or replace function public.create_clip(
     p_max_views     integer,
     p_pin           text default null,
     p_pin_wrapped   text default null,
-    p_pin_salt      text default null
+    p_pin_salt      text default null,
+    -- The id comes from the client because it is part of the authenticated data
+    -- and therefore has to exist before the ciphertext is produced.
+    p_id            uuid default null,
+    p_kdf           jsonb default null,
+    p_key_wrapped   text default null,
+    p_key_salt      text default null
 )
 returns jsonb
 language plpgsql
@@ -232,6 +262,7 @@ declare
     v_expires   timestamptz;
     v_max_views integer;
     v_lookup    text;
+    v_kdf       jsonb;
     v_asc       boolean;
     v_desc      boolean;
     i           integer;
@@ -242,8 +273,32 @@ begin
     if p_mode not in ('k', 'p') then
         raise exception 'invalid_mode';
     end if;
-    if p_mode = 'p' and (p_salt is null or length(p_salt) < 8) then
-        raise exception 'missing_salt';
+    -- No p_kdf means an older client: those clips are legacy format, and must be
+    -- labelled that way or a current client would try to authenticate them with
+    -- AAD that was never applied.
+    v_kdf := coalesce(p_kdf, '{"alg":"pbkdf2-sha256","iter":600000}'::jsonb);
+    if jsonb_typeof(v_kdf) <> 'object'
+       or not (v_kdf ? 'alg')
+       or (v_kdf ->> 'alg') not in ('none', 'pbkdf2-sha256', 'argon2id')
+       or length(v_kdf::text) > 300 then
+        raise exception 'invalid_kdf';
+    end if;
+
+    -- Password clips either carry a wrapped content key (v3) or the legacy
+    -- PBKDF2 salt the payload itself was encrypted under (v2).
+    if p_mode = 'p' then
+        if p_key_wrapped is not null then
+            if p_key_salt is null or length(p_key_salt) < 8 then
+                raise exception 'missing_salt';
+            end if;
+            if length(p_key_wrapped) > 512 then
+                raise exception 'invalid_key_wrapped';
+            end if;
+        elsif p_salt is null or length(p_salt) < 8 then
+            raise exception 'missing_salt';
+        end if;
+    elsif p_key_wrapped is not null or p_key_salt is not null then
+        raise exception 'invalid_key_wrap';
     end if;
     if p_ciphertext is null or length(p_ciphertext) < 8 then
         raise exception 'invalid_payload';
@@ -337,13 +392,15 @@ begin
          limit 100
      );
 
+    v_id := coalesce(p_id, gen_random_uuid());
+
     insert into public.clips (
-        ciphertext, iv, salt, mode, expires_at, max_views, creator_ip,
-        pin_lookup, pin_wrapped, pin_salt
+        id, ciphertext, iv, salt, mode, expires_at, max_views, creator_ip,
+        pin_lookup, pin_wrapped, pin_salt, kdf, key_wrapped, key_salt
     )
     values (
-        p_ciphertext, p_iv, p_salt, p_mode, v_expires, v_max_views, v_ip,
-        v_lookup, p_pin_wrapped, p_pin_salt
+        v_id, p_ciphertext, p_iv, p_salt, p_mode, v_expires, v_max_views, v_ip,
+        v_lookup, p_pin_wrapped, p_pin_salt, v_kdf, p_key_wrapped, p_key_salt
     )
     returning id into v_id;
 
@@ -388,10 +445,14 @@ begin
     end if;
 
     return jsonb_build_object(
+        'id', v_row.id,
         'ciphertext', v_row.ciphertext,
         'iv', v_row.iv,
         'salt', v_row.salt,
         'mode', v_row.mode,
+        'kdf', v_row.kdf,
+        'key_wrapped', v_row.key_wrapped,
+        'key_salt', v_row.key_salt,
         'expires_at', v_row.expires_at,
         'views', v_row.views,
         'views_left', v_left
@@ -464,10 +525,14 @@ begin
     -- password is still needed to derive the key.
     return jsonb_build_object(
         'ok', true,
+        'id', v_row.id,
         'mode', v_row.mode,
         'ciphertext', v_row.ciphertext,
         'iv', v_row.iv,
         'salt', v_row.salt,
+        'kdf', v_row.kdf,
+        'key_wrapped', v_row.key_wrapped,
+        'key_salt', v_row.key_salt,
         'pin_wrapped', v_row.pin_wrapped,
         'pin_salt', v_row.pin_salt,
         'expires_at', v_row.expires_at,
@@ -483,7 +548,7 @@ $$;
 -- Functions get EXECUTE for PUBLIC by default. Revoke that first, then grant to
 -- precisely the roles that need it, so the surface is minimal rather than merely
 -- "reachable by the right people anyway".
-revoke execute on function public.create_clip(text, text, text, text, timestamptz, integer, text, text, text)
+revoke execute on function public.create_clip(text, text, text, text, timestamptz, integer, text, text, text, uuid, jsonb, text, text)
     from public, anon, authenticated;
 revoke execute on function public.read_clip(uuid) from public, anon, authenticated;
 revoke execute on function public.redeem_pin(text) from public, anon, authenticated;
@@ -491,10 +556,10 @@ revoke execute on function public.secure_ip_hash() from public, anon, authentica
 revoke execute on function private.pin_lookup(text) from public, anon, authenticated;
 revoke execute on function private.retire_pin() from public, anon, authenticated;
 
-grant execute on function public.create_clip(text, text, text, text, timestamptz, integer, text, text, text)
-    to anon, authenticated, service_role;
-grant execute on function public.read_clip(uuid) to anon, authenticated, service_role;
-grant execute on function public.redeem_pin(text) to anon, authenticated, service_role;
+grant execute on function public.create_clip(text, text, text, text, timestamptz, integer, text, text, text, uuid, jsonb, text, text)
+    to anon, service_role;
+grant execute on function public.read_clip(uuid) to anon, service_role;
+grant execute on function public.redeem_pin(text) to anon, service_role;
 
 -- Supabase grants every new table, function and sequence in `public` to anon and
 -- authenticated by default. That is the opposite of this project's model, so the
