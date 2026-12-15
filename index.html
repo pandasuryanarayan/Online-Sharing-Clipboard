@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SecureShare Pro | Encrypted Clip Sharing</title>
     <meta name="description" content="Share passwords, notes and keys as encrypted links that expire and burn after reading. Encryption happens in your browser; the server only ever holds ciphertext.">
-    <meta name="theme-color" content="#4f46e5">
+    <meta name="theme-color" content="#0B0B0C">
     <meta property="og:title" content="SecureShare Pro">
     <meta property="og:description" content="Encrypted links that expire and burn after reading.">
     <meta property="og:type" content="website">
@@ -19,7 +19,7 @@
 
     <!-- Delivered as a meta tag, so frame-ancestors is not supported here (browsers ignore it). Set it as a real HTTP header at the CDN if you want clickjacking protection. -->
     <!-- 'wasm-unsafe-eval' is required for Argon2id, which runs as WebAssembly. It permits compiling WASM only; it does not permit eval or inline script. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdnjs.cloudflare.com; style-src 'self'; img-src 'self' data:; manifest-src 'self'; connect-src https://drapuwslrdtinaobqrlp.supabase.co; base-uri 'none'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdnjs.cloudflare.com; style-src 'self'; font-src 'self'; img-src 'self' data:; manifest-src 'self'; connect-src https://drapuwslrdtinaobqrlp.supabase.co; base-uri 'none'; form-action 'none'">
 
     <link rel="stylesheet" href="styles.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/4.3.0/marked.min.js"
@@ -36,30 +36,34 @@
 <body>
 
     <header class="nav-bar">
-        <a class="logo" href="./" aria-label="SecureShare Pro home">
-            <svg class="logo-icon" viewBox="0 0 64 64" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-                <defs>
-                    <linearGradient id="logoGrad" x1="0" y1="0" x2="1" y2="1">
-                        <stop offset="0" stop-color="#4f46e5"/>
-                        <stop offset="1" stop-color="#7c3aed"/>
-                    </linearGradient>
-                </defs>
-                <rect width="64" height="64" rx="16" fill="url(#logoGrad)"/>
-                <path d="M22 30v-6a10 10 0 0 1 20 0v6" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
-                <rect x="16" y="29" width="32" height="24" rx="6" fill="#fff"/>
-                <circle cx="32" cy="39" r="3.2" fill="#4f46e5"/>
-                <rect x="30.5" y="40" width="3" height="6" rx="1.5" fill="#4f46e5"/>
-            </svg>
-            <span class="logo-text">SecureShare <span class="logo-pro">Pro</span></span>
-        </a>
-        <div class="nav-actions">
-            <button class="icon-btn" id="theme-toggle-btn" type="button" title="Toggle dark mode" aria-label="Toggle dark mode">
-                <svg class="icon icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-                <svg class="icon icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-            </button>
-            <button class="icon-btn" id="history-toggle-btn" type="button" title="Recent clips" aria-label="Recent clips" aria-expanded="false" aria-controls="history-panel">
-                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/><path d="M12 7v5l4 2"/></svg>
-            </button>
+        <div class="container bar">
+            <a class="logo" href="./" aria-label="SecureShare Pro home">
+                <svg class="logo-icon" viewBox="0 0 64 64" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+                    <rect width="64" height="64" fill="#0B0B0C"/>
+                    <path d="M22 30v-6a10 10 0 0 1 20 0v6" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+                    <rect x="16" y="29" width="32" height="24" rx="3" fill="#fff"/>
+                    <circle cx="32" cy="39" r="3.2" fill="#0B0B0C"/>
+                    <rect x="30.5" y="40" width="3" height="6" rx="1.5" fill="#0B0B0C"/>
+                </svg>
+                <span class="logo-text">SecureShare</span>
+                <span class="logo-pro">PRO</span>
+            </a>
+
+            <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Menu">
+            <label for="nav-toggle" class="icon-btn menu-btn" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></label>
+
+            <nav class="site-nav">
+                <a href="./" class="on">Create</a>
+                <a href="./#pin-redeem">Open by PIN</a>
+                <a href="./#how-it-works">How it works</a>
+                <a href="./#security">Security</a>
+            </nav>
+
+            <div class="nav-actions">
+                <button class="icon-btn" id="history-toggle-btn" type="button" title="Recent clips" aria-label="Recent clips" aria-expanded="false" aria-controls="history-panel"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/><path d="M12 7v5l4 2"/></svg></button>
+                <button class="icon-btn" id="theme-toggle-btn" type="button" title="Toggle dark mode" aria-label="Toggle dark mode"><svg class="icon icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><svg class="icon icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button>
+                <a class="btn-primary nav-cta" href="./#create-form">Create a clip</a>
+            </div>
         </div>
     </header>
 
@@ -72,7 +76,6 @@
         <div class="panel-head">
             <h3>Recent clips</h3>
             <div class="panel-head-actions">
-                <button class="secondary mini" id="clear-history-btn" type="button">Clear</button>
                 <button class="icon-btn" id="close-history-btn" type="button" aria-label="Close recent clips">
                     <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
                 </button>
@@ -82,25 +85,32 @@
             <p class="empty-note">No clips yet.</p>
         </div>
         <p class="advisory">Kept in this browser only. A clip's link includes its key, so clear this on a shared machine.</p>
+        <div class="panel-foot">
+            <button class="secondary" id="clear-history-btn" type="button">Clear all</button>
+        </div>
     </aside>
 
     <main class="container">
 
         <section id="create-view" class="view">
-            <div class="view-head">
-                <span class="eyebrow">
-                    <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                    Client-side encrypted
-                </span>
-                <h2>Create an encrypted clip</h2>
-                <p class="lede">Your text is encrypted here.</p>
-                <ul class="trust-chips">
-                    <li><svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>No account needed</li>
-                    <li><svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Burns after reading</li>
-                    <li><svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Server never sees plaintext</li>
-                </ul>
+            <div class="hero-grid">
+                <div class="view-head">
+                    <span class="eyebrow"><span class="dot" aria-hidden="true"></span>Client-side encrypted</span>
+                    <h2>Share a secret that deletes itself.</h2>
+                    <p class="lede">Your text is encrypted in this browser before it goes anywhere. Pick an expiry and an open limit &mdash; when they run out, the clip is gone.</p>
+                </div>
+                <aside class="spec" aria-label="Encryption details">
+                    <div class="spec-row"><span>Cipher</span><span>AES-256-GCM</span></div>
+                    <div class="spec-row"><span>Key derivation</span><span>Argon2id &middot; 19 MiB</span></div>
+                    <div class="spec-row"><span>Key location</span><span>Never sent</span></div>
+                    <div class="spec-row"><span>Retention</span><span>Burn after read</span></div>
+                </aside>
             </div>
 
+            <hr class="section-rule">
+
+            <div class="create-grid" id="create-form">
+                <div class="create-main">
             <label class="field-label" for="clip-text">Content <span class="field-label-sub">(Markdown supported)</span></label>
             <textarea id="clip-text" rows="7" placeholder="Paste a password, an API key, a note…"></textarea>
             <div class="field-meta">
@@ -148,7 +158,7 @@
             <p class="field-help field-help-flush">At least 12 characters. Stretched into a key in your browser with Argon2id (19 MiB, 2 passes) and never sent to the server.</p>
             <p class="field-help field-help-flush password-hint" id="password-hint"></p>
 
-            <div class="pin-redeem">
+            <div class="pin-redeem" id="pin-redeem">
                 <div class="pin-redeem-head">
                     <div>
                         <label class="field-label" for="pin-input">Got a 5-digit PIN instead of a link?</label>
@@ -167,6 +177,26 @@
                 <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                 <span class="btn-label">Create secure link</span>
             </button>
+
+            
+                </div>
+
+                <aside class="create-aside" aria-label="What you get">
+                    <p class="label">What you get</p>
+                    <div class="get-row"><span class="n">01</span><span>A short link, with the key after the <code>#</code></span></div>
+                    <div class="get-row"><span class="n">02</span><span>A 5-digit PIN, usable without the link</span></div>
+                    <div class="get-row"><span class="n">03</span><span>A QR code for reading it on a phone</span></div>
+                    <p class="aside-note">No account, no email, no recovery. If the password is lost, the clip is lost.</p>
+                </aside>
+            </div>
+
+            <div class="trust-strip">
+                <ul class="trust-chips">
+                    <li><svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><strong>No account needed</strong><span class="chip-note">Nothing to sign up for, nothing stored about you.</span></span></li>
+                    <li><svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><strong>Burns after reading</strong><span class="chip-note">Opens are counted by the database, not the browser.</span></span></li>
+                    <li><svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><strong>Server never sees plaintext</strong><span class="chip-note">It holds ciphertext, an IV and a wrapped key.</span></span></li>
+                </ul>
+            </div>
 
             <div id="result-area" class="hidden">
                 <div class="result-head">
@@ -204,7 +234,25 @@
                     </div>
                 </div>
             </div>
+            <section class="explain" id="how-it-works">
+                <p class="label">How it works</p>
+                <div class="step-row">
+                    <div><p class="label step-n">Step 01</p><h3>Write it</h3><p class="small">Paste the password, the key or the note, then set how long it should live.</p></div>
+                    <div><p class="label step-n">Step 02</p><h3>Encrypt it</h3><p class="small">The key is derived here, in the tab. Only ciphertext is uploaded.</p></div>
+                    <div><p class="label step-n">Step 03</p><h3>Send it</h3><p class="small">Link over chat, PIN over a call. Neither alone is enough when a password is set.</p></div>
+                </div>
+            </section>
+
+            <section class="explain" id="security">
+                <p class="label">Security</p>
+                <div class="sec-row"><span>AES-256-GCM in the browser</span><span>Web Crypto, no third-party cipher</span></div>
+                <div class="sec-row"><span>Argon2id key derivation</span><span>19 MiB, 2 passes, 12-character floor</span></div>
+                <div class="sec-row"><span>Database</span><span>Forced RLS, three SECURITY DEFINER calls</span></div>
+                <div class="sec-row"><span>Client</span><span>Strict CSP, SRI-pinned scripts</span></div>
+            </section>
         </section>
+
+
 
         <section id="open-view" class="view hidden">
             <div class="state-hero">
@@ -284,13 +332,47 @@
     </main>
 
     <footer class="site-footer">
-        <p>
-            <span>Client-side AES-256-GCM</span>
-            <span class="footer-sep" aria-hidden="true">·</span>
-            <span>Keys never leave the browser</span>
-            <span class="footer-sep" aria-hidden="true">·</span>
-            <span>Links self-destruct</span>
-        </p>
+        <div class="container">
+            <div class="f-grid">
+                <div class="f-brand">
+                    <a class="logo" href="./" aria-label="SecureShare Pro home">
+                        <svg class="logo-icon" viewBox="0 0 64 64" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+                            <rect width="64" height="64" fill="currentColor"/>
+                            <path d="M22 30v-6a10 10 0 0 1 20 0v6" fill="none" stroke="var(--paper)" stroke-width="6" stroke-linecap="round"/>
+                            <rect x="16" y="29" width="32" height="24" rx="3" fill="var(--paper)"/>
+                            <circle cx="32" cy="39" r="3.2" fill="currentColor"/>
+                            <rect x="30.5" y="40" width="3" height="6" rx="1.5" fill="currentColor"/>
+                        </svg>
+                        <span class="logo-text">SecureShare</span>
+                        <span class="logo-pro">PRO</span>
+                    </a>
+                    <p>Encrypted, self-destructing clips. The key is made in your browser and never reaches the server.</p>
+                </div>
+                <div class="f-col">
+                    <h4>Product</h4>
+                    <a href="./">Create a clip</a>
+                    <a href="./#pin-redeem">Open by PIN</a>
+                    <a href="./#how-it-works">How it works</a>
+                    <a href="./#security">Security</a>
+                </div>
+                <div class="f-col">
+                    <h4>Project</h4>
+                    <a href="https://github.com/pandasuryanarayan/Online-Sharing-Clipboard" rel="noopener noreferrer">Source code</a>
+                    <a href="https://github.com/pandasuryanarayan/Online-Sharing-Clipboard/blob/main/README.md" rel="noopener noreferrer">Documentation</a>
+                    <a href="https://github.com/pandasuryanarayan/Online-Sharing-Clipboard/blob/main/LICENSE" rel="noopener noreferrer">Licence (GPL-3.0)</a>
+                </div>
+                <div class="f-col">
+                    <h4>Stack</h4>
+                    <a href="./#security">AES-256-GCM</a>
+                    <a href="./#security">Argon2id</a>
+                    <a href="./#security">Supabase &amp; Postgres</a>
+                </div>
+            </div>
+            <div class="legal">
+                <span>&copy; 2026 SecureShare Pro &middot; Built in India</span>
+                <span class="legal-links"><a href="https://github.com/pandasuryanarayan/Online-Sharing-Clipboard" rel="noopener noreferrer">GitHub</a></span>
+            </div>
+        </div>
     </footer>
 
     <div id="toast" aria-live="polite" aria-atomic="true"></div>
