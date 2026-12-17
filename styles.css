@@ -987,8 +987,15 @@ kbd {
         margin: 0;
         z-index: 35;
     }
-    .site-nav a { padding: 12px 0; border-bottom: 1px solid var(--line); }
-    .site-nav a.on { border-bottom-color: var(--line); }
+    /* Full-width rows lose the desktop underline, so the active item is marked
+       with an accent bar down its left edge instead. The transparent border on
+       every row keeps the labels on one vertical line. */
+    .site-nav a {
+        padding: 12px 0 12px 12px;
+        border-bottom: 1px solid var(--line);
+        border-left: 2px solid transparent;
+    }
+    .site-nav a.on { border-bottom-color: var(--line); border-left-color: var(--accent); }
 }
 
 @media (max-width: 720px) {

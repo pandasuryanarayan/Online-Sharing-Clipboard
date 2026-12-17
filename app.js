@@ -980,6 +980,24 @@ function bindUI() {
   updatePasswordHint();
 }
 
+// The nav's active state follows the fragment: the "Create" link was hard-coded as
+// active, so jumping to a section left the highlight on the wrong item.
+const NAV_SECTIONS = ['#pin-redeem', '#how-it-works', '#security'];
+
+function markNav() {
+  const hash = window.location.hash || '';
+  const links = document.querySelectorAll('.site-nav a');
+  Array.prototype.forEach.call(links, function (link) {
+    const href = link.getAttribute('href') || '';
+    const cut = href.indexOf('#');
+    const target = cut === -1 ? '' : href.slice(cut);
+    const active = target ? target === hash : NAV_SECTIONS.indexOf(hash) === -1;
+    link.classList.toggle('on', active);
+    if (active) link.setAttribute('aria-current', 'true');
+    else link.removeAttribute('aria-current');
+  });
+}
+
 function route() {
   const params = new URLSearchParams(window.location.search);
   const clip = params.get('c');
@@ -1012,4 +1030,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
   bindUI();
   route();
+  markNav();
+  window.addEventListener('hashchange', markNav);
 });
