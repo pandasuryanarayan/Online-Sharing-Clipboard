@@ -1,8 +1,8 @@
-# SecureShare Pro — https://securechatpro.onslate.in/
+# SecureShare Pro — https://securesharepro.onslate.in/
 #
 # A clip link (?c=...) is a private secret: crawling it would burn one of its
 # opens and could put the link in an index. Everything else is fair game.
 User-agent: *
 Disallow: /*?c=
 
-Sitemap: https://securechatpro.onslate.in/sitemap.xml
+Sitemap: https://securesharepro.onslate.in/sitemap.xml
