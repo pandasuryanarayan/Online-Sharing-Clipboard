@@ -922,6 +922,15 @@ function bindUI() {
     if (node) node.addEventListener(ev, fn);
   };
 
+  // The mobile menu is a CSS checkbox, so following a link inside it would leave the
+  // panel open over the page it just jumped to.
+  document.querySelectorAll('.site-nav a').forEach(function (link) {
+    link.addEventListener('click', function () {
+      const toggle = el('nav-toggle');
+      if (toggle) toggle.checked = false;
+    });
+  });
+
   on('theme-toggle-btn', 'click', toggleTheme);
   on('history-toggle-btn', 'click', toggleHistory);
   on('history-overlay', 'click', toggleHistory);
