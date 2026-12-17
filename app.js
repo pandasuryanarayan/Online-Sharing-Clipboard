@@ -27,7 +27,6 @@ const subtle = window.crypto && window.crypto.subtle;
 
 const state = {
   clipId: null,
-  payload: null,      // decrypted payload once available
   cipher: null,       // {ciphertext, iv, salt, mode} kept in memory so a wrong password does not re-fetch
   rawText: '',
   busy: false
@@ -100,6 +99,9 @@ const FRIENDLY = {
   missing_salt: 'This link is incomplete.',
   invalid_payload: 'This link is incomplete.',
   invalid_iv: 'This link is incomplete.',
+  missing_key: 'This link is missing its key. Copy the whole link, including everything after the #.',
+  webcrypto_missing: 'This browser has no Web Crypto API, so it cannot decrypt clips. Try a current browser over HTTPS.',
+  decrypt_failed: 'This clip could not be decrypted. The link may be incomplete.',
   network: 'Could not reach the server. Check your connection and try again.',
   offline: 'You appear to be offline.'
 };

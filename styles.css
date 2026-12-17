@@ -901,9 +901,6 @@ kbd {
     color: var(--muted);
     flex-wrap: wrap;
 }
-.legal-links a { color: var(--muted); text-decoration: none; margin-left: 20px; }
-.legal-links a:hover { color: var(--ink); }
-.footer-sep { display: none; }
 
 /* ---------- toast ---------- */
 
@@ -1052,7 +1049,6 @@ kbd {
     .f-grid { grid-template-columns: minmax(0, 1fr); gap: 28px; }
     .site-footer { padding: 40px 0 0; }
     .legal { flex-direction: column; gap: 8px; }
-    .legal-links a { margin-left: 0; margin-right: 16px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
