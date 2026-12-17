@@ -595,6 +595,8 @@ async function generateLink() {
     renderQr(clipUrl);
     saveToHistory(created.id, clipUrl, text.length);
     toast('Link created');
+    // Only once the panel is visible and populated, so the scroll has a real target.
+    revealResult();
   } catch (err) {
     toast(err instanceof ApiError ? friendly(err.code) : 'Could not create the link.', 'bad');
   } finally {
@@ -602,9 +604,21 @@ async function generateLink() {
   }
 }
 
+// The form is tall on a phone, so a newly created link can land below the fold.
+// Bring the result into view, clear of the sticky header, and move focus there so a
+// screen reader announces it as well.
+function revealResult() {
+  const area = el('result-area');
+  if (!area) return;
+  try { area.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { area.scrollIntoView(); }
+  area.setAttribute('tabindex', '-1');
+  try { area.focus({ preventScroll: true }); } catch (e) {}
+}
+
 function describePolicy(views, expiryMinutes) {
   const viewText = views === 1 ? 'deleted after the first open' : (views > 0 ? 'deleted after ' + views + ' opens' : 'no view limit');
-  const expiryText = expiryMinutes > 0 ? 'expires in ' + (expiryMinutes < 60 ? expiryMinutes + ' min' : expiryMinutes < 1440 ? Math.round(expiryMinutes / 60) + ' h' : Math.round(expiryMinutes / 1440) + ' d') : 'never expires';
+  // Non-breaking spaces keep "1 d" together when the meta line wraps on a phone.
+  const expiryText = expiryMinutes > 0 ? 'expires in ' + (expiryMinutes < 60 ? expiryMinutes + '\u00a0min' : expiryMinutes < 1440 ? Math.round(expiryMinutes / 60) + '\u00a0h' : Math.round(expiryMinutes / 1440) + '\u00a0d') : 'never expires';
   return viewText + ' \u00b7 ' + expiryText + ' \u00b7 enforced by the server';
 }
 
