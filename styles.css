@@ -564,7 +564,8 @@ kbd {
 
 #result-area {
     border-top: 1px solid var(--line);
-    padding: 56px 0 0;
+    /* bottom padding keeps the closing advisory clear of the trust strip below */
+    padding: 56px 0 56px;
     margin-top: 8px;
     /* keeps the heading clear of the sticky header when scrolled to */
     scroll-margin-top: 96px;
@@ -1016,7 +1017,7 @@ kbd {
     #open-view, #unlock-view, #error-view { padding: 56px 0 64px; }
     .state-hero h2 { font-size: 32px; }
 
-    #result-area { scroll-margin-top: 80px; }
+    #result-area { scroll-margin-top: 80px; padding: 40px 0 40px; }
     #read-view { padding: 40px 0 64px; }
     .action-grid { flex-direction: column; }
     .action-grid .btn-primary,
