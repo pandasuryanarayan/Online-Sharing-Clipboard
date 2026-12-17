@@ -390,6 +390,54 @@ function sanitizeHtml(html) {
   return body.innerHTML;
 }
 
+/* ---------- markdown rendering ---------- */
+
+const TAG_TOKEN = /<\/?([a-zA-Z][a-zA-Z0-9-]*)[^>]*>/g;
+
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+// Markdown lets tag-like text through as raw HTML, and the sanitiser then unwraps an
+// element it does not allow. That keeps the element's text but deletes a tag that had
+// none — so a clip whose body was "<your-api-key>" rendered as an empty panel while
+// Copy still held the original. Render the markdown, then check that nothing was lost,
+// and fall back to the escaped original when something was.
+function renderClipMarkdown(text) {
+  const raw = String(text == null ? '' : text);
+  if (!raw.trim()) return '';
+
+  let html = '';
+  try {
+    if (typeof marked !== 'undefined' && marked.parse) {
+      html = sanitizeHtml(marked.parse(raw));
+    }
+  } catch (e) {
+    html = '';
+  }
+
+  if (html.trim() && !droppedTagTokens(html, raw)) return html;
+  return '<pre class="plain-text">' + escapeHtml(raw) + '</pre>';
+}
+
+// True when the rendered output lost a tag-like token the sender typed. Tags the
+// sanitiser allows are ignored: <b>bold</b> is supposed to render as bold.
+function droppedTagTokens(html, raw) {
+  const probe = document.createElement('div');
+  probe.innerHTML = html;
+  const visible = (probe.textContent || '').replace(/\s+/g, ' ');
+
+  TAG_TOKEN.lastIndex = 0;
+  let match;
+  while ((match = TAG_TOKEN.exec(raw))) {
+    if (ALLOWED_TAGS.has(match[1].toUpperCase())) continue;
+    if (visible.indexOf(match[0]) === -1) return true;
+  }
+  return false;
+}
+
 /* ---------- views ---------- */
 
 const VIEWS = ['create-view', 'open-view', 'unlock-view', 'read-view', 'error-view'];
@@ -660,7 +708,7 @@ async function attemptUnlock() {
 }
 
 function renderClip(payload, meta) {
-  el('content-display').innerHTML = sanitizeHtml(marked.parse(payload.t || ''));
+  el('content-display').innerHTML = renderClipMarkdown(payload.t);
   state.rawText = payload.t || '';
 
   const bits = [];

@@ -1030,3 +1030,11 @@ kbd {
 #theme-toggle-btn .icon-sun { display: none; }
 :root[data-theme='dark'] #theme-toggle-btn .icon-sun { display: block; }
 :root[data-theme='dark'] #theme-toggle-btn .icon-moon { display: none; }
+
+/* Fallback when the sanitiser would otherwise delete what the sender typed:
+   the clip is shown verbatim, escaped, with its own line breaks. */
+.markdown-body pre.plain-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
