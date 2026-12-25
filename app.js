@@ -20,6 +20,10 @@ const PBKDF2_ITERATIONS = 600000;
 const MIN_PASSWORD = 12;
 const MAX_PASSWORD = 1024;
 const QR_SAFE_LIMIT = 2000;
+// The server refuses a ciphertext longer than this (clips_payload_size and the
+// matching check in create_clip). Base64 adds about a third, so 50,000
+// characters of ciphertext is roughly 37,000 characters of text.
+const MAX_CIPHERTEXT = 50000;
 
 const te = new TextEncoder();
 const td = new TextDecoder();
@@ -51,6 +55,13 @@ function fromB64u(str) {
 }
 
 function el(id) { return document.getElementById(id); }
+
+// Length of the ciphertext the server will receive, computed before encrypting:
+// base64url of (JSON payload + 16-byte GCM tag), without padding.
+function ciphertextLength(text) {
+  const bytes = te.encode(JSON.stringify({ v: 3, t: text })).length + 16;
+  return Math.ceil(bytes * 4 / 3);
+}
 
 // Primary buttons carry an icon plus a .btn-label span. Update the label only,
 // so busy-state text swaps do not wipe the icon.
@@ -98,6 +109,7 @@ const FRIENDLY = {
   invalid_max_views: 'That view limit is not allowed.',
   missing_salt: 'This link is incomplete.',
   invalid_payload: 'This link is incomplete.',
+  payload_too_large: 'That clip is over the 50 KB limit \u2014 shorten it, or split it in two.',
   invalid_iv: 'This link is incomplete.',
   missing_key: 'This link is missing its key. Copy the whole link, including everything after the #.',
   webcrypto_missing: 'This browser has no Web Crypto API, so it cannot decrypt clips. Try a current browser over HTTPS.',
@@ -484,8 +496,12 @@ function updateLengthHint() {
   if (!ta || !hint) return;
   const n = ta.value.length;
   if (!n) { hint.textContent = ''; hint.className = 'length-hint'; return; }
-  hint.textContent = n.toLocaleString() + ' characters \u00b7 links stay short now, the text lives on the server as ciphertext';
-  hint.className = 'length-hint';
+  const over = ciphertextLength(ta.value) > MAX_CIPHERTEXT;
+  hint.textContent = n.toLocaleString() + ' characters' +
+    (over
+      ? ' \u00b7 over the 50 KB limit \u2014 shorten it to send'
+      : ' \u00b7 links stay short now, the text lives on the server as ciphertext');
+  hint.className = 'length-hint' + (over ? ' is-over' : '');
 }
 
 // Live feedback on the password field. The server can never check this, so the
@@ -521,6 +537,11 @@ async function generateLink() {
   const views = parseInt(el('views-select').value, 10);
 
   if (!text.trim()) { toast('Type something to share first', 'bad'); return; }
+  if (ciphertextLength(text) > MAX_CIPHERTEXT) {
+    toast('That clip is over the 50 KB limit \u2014 shorten it, or split it in two.', 'bad');
+    if (el('clip-text')) el('clip-text').focus();
+    return;
+  }
   if (!subtle) { showError('webcrypto_missing'); return; }
 
   if (password) {

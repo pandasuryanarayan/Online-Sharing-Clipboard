@@ -104,7 +104,10 @@ Supporting tables live in the non-exposed `private` schema: `pin_attempts` (rate
 ### Guardrails
 
 - **5,000 live clips maximum.** Beyond that `create_clip` fails with `at_capacity`.
-- **30 clips per client per hour.**
+- **50 KB of ciphertext per clip** (about 37,000 characters of text). With the 5,000 live
+  ceiling that bounds the table at ~250 MB. Over-long payloads fail with `payload_too_large`.
+- **30 clips per client per hour**, plus a project-wide ceiling of 300 clips per hour, so a
+  script with many IP addresses cannot fill the 5,000 slots.
 - **Trivial PINs rejected server-side** (`weak_pin`): repeated digits, straight ascending or descending runs, and a small blocklist.
 - **10 PIN attempts per client per hour**, plus a project-wide ceiling of 300 per hour.
 - **PINs are never reissued.** A deleted clip retires its PIN for 30 days via a `BEFORE DELETE` trigger.

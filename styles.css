@@ -1067,3 +1067,6 @@ kbd {
     overflow-wrap: anywhere;
     word-break: break-word;
 }
+
+/* The clip text has crossed the 50 KB ciphertext ceiling. */
+.length-hint.is-over { color: var(--danger); }

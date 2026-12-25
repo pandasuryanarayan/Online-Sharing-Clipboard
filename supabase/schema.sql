@@ -58,7 +58,7 @@ create table if not exists public.clips (
     key_salt    text,
     constraint clips_mode_check check (mode in ('k', 'p')),
     constraint clips_max_views_check check (max_views is null or (max_views >= 1 and max_views <= 1000)),
-    constraint clips_payload_size check (length(ciphertext) >= 1 and length(ciphertext) <= 200000),
+    constraint clips_payload_size check (length(ciphertext) >= 1 and length(ciphertext) <= 50000),
     -- A PIN-bearing clip either carries a wrapped key (key mode) or carries
     -- none at all (password mode). Anything else is a bug, so refuse to store it.
     constraint clips_pin_wrap_matches_mode check (
@@ -242,8 +242,6 @@ create or replace function public.create_clip(
     p_pin           text default null,
     p_pin_wrapped   text default null,
     p_pin_salt      text default null,
-    -- The id comes from the client because it is part of the authenticated data
-    -- and therefore has to exist before the ciphertext is produced.
     p_id            uuid default null,
     p_kdf           jsonb default null,
     p_key_wrapped   text default null,
@@ -257,6 +255,7 @@ as $$
 declare
     v_ip        text;
     v_recent    integer;
+    v_recent_all integer;
     v_live      integer;
     v_id        uuid;
     v_expires   timestamptz;
@@ -269,10 +268,12 @@ declare
     v_rate_limit constant integer := 30;
     v_max_hours  constant integer := 168;
     v_max_live   constant integer := 5000;
+    v_global_limit constant integer := 300;
 begin
     if p_mode not in ('k', 'p') then
         raise exception 'invalid_mode';
     end if;
+
     -- No p_kdf means an older client: those clips are legacy format, and must be
     -- labelled that way or a current client would try to authenticate them with
     -- AAD that was never applied.
@@ -285,7 +286,7 @@ begin
     end if;
 
     -- Password clips either carry a wrapped content key (v3) or the legacy
-    -- PBKDF2 salt the payload itself was encrypted under (v2).
+    -- PBKDF2 salt the payload was encrypted under (v2).
     if p_mode = 'p' then
         if p_key_wrapped is not null then
             if p_key_salt is null or length(p_key_salt) < 8 then
@@ -300,8 +301,12 @@ begin
     elsif p_key_wrapped is not null or p_key_salt is not null then
         raise exception 'invalid_key_wrap';
     end if;
+
     if p_ciphertext is null or length(p_ciphertext) < 8 then
         raise exception 'invalid_payload';
+    end if;
+    if length(p_ciphertext) > 50000 then
+        raise exception 'payload_too_large';
     end if;
     if p_iv is null or length(p_iv) < 8 then
         raise exception 'invalid_iv';
@@ -382,6 +387,16 @@ begin
        and created_at > now() - interval '1 hour';
 
     if v_recent >= v_rate_limit then
+        raise exception 'rate_limited';
+    end if;
+
+    -- A global hourly ceiling, across every IP, so a script with many addresses
+    -- cannot fill the 5,000 live slots in one hour.
+    select count(*) into v_recent_all
+      from public.clips
+     where created_at > now() - interval '1 hour';
+
+    if v_recent_all >= v_global_limit then
         raise exception 'rate_limited';
     end if;
 

@@ -217,4 +217,25 @@ select 'no function is executable by PUBLIC',
                          or exists (select 1 from aclexplode(p.proacl) a where a.grantee = 0))),
                 'none')
 
+
+union all
+
+-- The per-clip ceiling is what bounds the table at 5,000 live clips: 50,000
+-- characters of ciphertext is about 250 MB in the worst case.
+select 'the per-clip payload ceiling is 50 KB',
+       coalesce((select pg_get_constraintdef(oid) like '%50000%'
+                   from pg_constraint where conname = 'clips_payload_size'), false),
+       coalesce((select pg_get_constraintdef(oid) from pg_constraint where conname = 'clips_payload_size'),
+                'MISSING')
+
+union all
+
+-- The per-IP limit of 30/hour cannot stop a script with many addresses; this can.
+select 'create_clip has a global hourly cap',
+       position('v_global_limit' in pg_get_functiondef(p.oid)) > 0,
+       'v_global_limit present: ' ||
+       (position('v_global_limit' in pg_get_functiondef(p.oid)) > 0)::text
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname = 'public' and p.proname = 'create_clip'
+
 order by check_name;
