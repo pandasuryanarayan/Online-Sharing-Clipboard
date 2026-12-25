@@ -20,6 +20,7 @@ The lifecycle is enforced by the database, not by the browser. There is no accou
 - **PIN access.** Every clip gets a 5-digit PIN, usable without the link.
 - **Optional password.** Stretched with Argon2id (19 MiB, 2 passes, random 16-byte salt) into a key-encryption key; the PIN then only locates the clip.
 - **Hardened client.** Strict Content-Security-Policy, SRI-pinned CDN scripts, whitelist Markdown sanitiser.
+- **Always the latest build.** A service worker fetches every same-origin file with `cache: 'no-store'`, so a phone browser cannot hold an old stylesheet or script after a deploy.
 - **Monochrome interface.** Near-black on white, hairline rules instead of cards, one signal green, and type that is either Inter or JetBrains Mono — both served from this origin, so the page still makes no third-party request for its own chrome.
 - **Ciphertexts bound to their clip.** AES-GCM additional authenticated data covers the clip id and the blob's role, so a row or a wrapped key moved between clips fails to decrypt instead of decrypting to something else.
 
@@ -205,6 +206,7 @@ index.html               markup, CSP, metadata
 styles.css               design system and layout
 fonts/                   Inter and JetBrains Mono, self-hosted woff2
 app.js                   crypto, API calls, UI
+sw.js                    service worker: bypasses the HTTP cache so a deploy is seen on the next load
 supabase/schema.sql      complete database definition
 supabase/selfcheck.sql   security invariant check
 supabase/2026-12-14-argon2-aad.sql   the v3 migration, as applied

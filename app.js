@@ -916,6 +916,29 @@ async function copyText(text, okMessage) {
   toast(ok ? (okMessage || 'Copied') : 'Copy failed \u2014 select and copy manually', ok ? '' : 'bad');
 }
 
+/* ---------- freshness ---------- */
+
+// A phone browser caches static files and has no hard refresh, so a deploy could
+// sit unseen. The service worker fetches every same-origin file with
+// cache: 'no-store'; register it once and the next load is always the latest
+// build. When a new worker takes over an already-open page, reload once so the
+// reader is not left on the previous build.
+if ('serviceWorker' in navigator) {
+  const hadController = !!navigator.serviceWorker.controller;
+
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!hadController || window.__ssReloading) return;
+    window.__ssReloading = true;
+    window.location.reload();
+  });
+
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+      .then(function (reg) { return reg.update(); })
+      .catch(function () { /* registration is an enhancement, never a requirement */ });
+  });
+}
+
 /* ---------- boot ---------- */
 
 function bindUI() {
